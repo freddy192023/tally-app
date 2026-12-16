@@ -1,4 +1,5 @@
-import { Camera, Lock, LogOut, ShieldCheck, User } from 'lucide-react';
+import { Camera, Lock, LogOut, RotateCcw, ShieldCheck, User } from 'lucide-react';
+import { useState } from 'react';
 import type { AuthUserProfile } from '../lib/auth';
 
 interface ProfileScreenProps {
@@ -6,6 +7,7 @@ interface ProfileScreenProps {
   requirePin: boolean;
   totalMovimientos: number;
   onToggleRequirePin: (enabled: boolean) => void;
+  onResetAccount: () => void;
   onSignOut: () => void;
 }
 
@@ -14,8 +16,10 @@ export function ProfileScreen({
   requirePin,
   totalMovimientos,
   onToggleRequirePin,
+  onResetAccount,
   onSignOut,
 }: ProfileScreenProps) {
+  const [confirmReset, setConfirmReset] = useState(false);
   return (
     <div className="space-y-4 px-4 pb-28 pt-4">
       <div>
@@ -96,6 +100,58 @@ export function ProfileScreen({
             />
           </button>
         </label>
+      </section>
+
+      {/* Reiniciar cuenta / Salir de modo ejemplo */}
+      <section className="space-y-2.5 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+          Datos de la cuenta
+        </h3>
+
+        {!confirmReset ? (
+          <button
+            type="button"
+            onClick={() => setConfirmReset(true)}
+            className="flex w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3 text-left transition active:scale-[0.99] hover:border-zinc-700"
+          >
+            <div className="flex items-center gap-3">
+              <RotateCcw className="h-4 w-4 text-amber-400" />
+              <div>
+                <p className="text-sm font-semibold text-zinc-100">
+                  Reiniciar datos en cero
+                </p>
+                <p className="text-[11px] text-zinc-400">
+                  Borra los movimientos y bolsillos actuales (ideal para salir del modo ejemplo)
+                </p>
+              </div>
+            </div>
+          </button>
+        ) : (
+          <div className="space-y-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
+            <p className="text-xs font-semibold text-amber-200">
+              ¿Seguro que quieres borrar todos los movimientos y bolsillos de @{user.username} para empezar en $0?
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onResetAccount();
+                  setConfirmReset(false);
+                }}
+                className="flex-1 rounded-xl bg-amber-400 py-2.5 text-xs font-black text-zinc-950 transition active:scale-95"
+              >
+                Sí, reiniciar en $0
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="flex-1 rounded-xl bg-zinc-800 py-2.5 text-xs font-bold text-zinc-200 transition active:scale-95"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Cerrar sesión */}

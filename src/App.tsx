@@ -258,6 +258,10 @@ export function App() {
             requirePin={requirePin}
             totalMovimientos={movimientos.length}
             onToggleRequirePin={handleToggleRequirePin}
+            onResetAccount={() => {
+              handleExitDemo();
+              setActiveTab('inicio');
+            }}
             onSignOut={() => void handleSignOut()}
           />
         )}

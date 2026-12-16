@@ -120,11 +120,12 @@ export function isDemoDataActive(
   }
   // Detectar si los datos actuales corresponden al set de ejemplo cargado previamente
   const notas = new Set(movimientos.map((m) => m.nota));
-  return (
-    notas.has('Botella de agua') &&
-    notas.has('Supermercado Líder') &&
-    notas.has('Sueldo mensual')
-  );
+  const tieneDemoMov =
+    notas.has('Botella de agua') ||
+    notas.has('Supermercado Líder') ||
+    notas.has('Sueldo mensual');
+  const tieneDemoJornada = jornadas.some((j) => j.nombre === 'Presupuesto hoy');
+  return tieneDemoMov && (tieneDemoJornada || notas.has('Café y medialuna'));
 }
 
 export async function clearUserData(userId: string): Promise<void> {
