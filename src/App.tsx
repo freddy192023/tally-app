@@ -231,11 +231,7 @@ export function App() {
 
   return (
     <div className="min-h-dvh bg-zinc-950 text-zinc-50">
-      <Header
-        username={authUser.username}
-        requirePin={requirePin}
-        onOpenProfile={() => setProfileOpen(true)}
-      />
+      <Header />
 
       <main className="mx-auto max-w-md">
         {activeTab === 'inicio' ? (
@@ -260,8 +256,11 @@ export function App() {
 
       <BottomNav
         activeTab={activeTab}
+        requirePin={requirePin}
         onChangeTab={setActiveTab}
         onOpenQuickEntry={() => setQuickModalMode('manual')}
+        onOpenBolsillo={() => setQuickModalMode('bolsillo')}
+        onOpenProfile={() => setProfileOpen(true)}
       />
 
       {quickModalMode && (
