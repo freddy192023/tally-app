@@ -1,0 +1,19 @@
+{
+  "name": "Tally — Flujo & Ahorro",
+  "short_name": "Tally F&A",
+  "description": "Gestión financiera personal minimalista y ultra rápida en CLP.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "lang": "es-CL",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
