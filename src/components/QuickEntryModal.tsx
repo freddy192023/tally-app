@@ -159,49 +159,47 @@ export function QuickEntryModal({
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950/95 backdrop-blur-md">
       {/* Barra superior del modal */}
-      <div className="safe-top mx-auto flex w-full max-w-md items-center justify-between gap-3 border-b border-zinc-800/80 px-4 py-3">
-        {mode === 'bolsillo' ? (
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-              <Wallet className="h-5 w-5" strokeWidth={1.75} />
-            </div>
-            <div>
-              <h2 className="text-sm font-extrabold text-white">Bolsillo del Día</h2>
-              <p className="text-[11px] text-zinc-400">Presupuesto diario en CLP</p>
-            </div>
-          </div>
-        ) : (
-          <div className="grid flex-1 grid-cols-2 gap-1 rounded-xl bg-zinc-900 p-1">
-            <button
-              type="button"
-              onClick={() => setMode('manual')}
-              className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition ${
-                mode === 'manual' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <PenLine className="h-4 w-4" strokeWidth={1.75} />
-              <span>Rápido</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('scanner')}
-              className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition ${
-                mode === 'scanner' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <Camera className="h-4 w-4" strokeWidth={1.75} />
-              <span>Boleta</span>
-            </button>
-          </div>
-        )}
+      <div className="safe-top mx-auto flex w-full max-w-md items-center justify-between border-b border-zinc-800/80 px-4 py-3">
+        <div className="flex gap-1.5 rounded-xl bg-zinc-900 p-1">
+          <button
+            type="button"
+            onClick={() => setMode('manual')}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              mode === 'manual' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <PenLine className="h-3.5 w-3.5" />
+            Rápido
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('scanner')}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              mode === 'scanner' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Camera className="h-3.5 w-3.5" />
+            Boleta
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('bolsillo')}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              mode === 'bolsillo' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Wallet className="h-3.5 w-3.5" />
+            Bolsillo
+          </button>
+        </div>
 
         <button
           type="button"
           onClick={onClose}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+          className="rounded-full bg-zinc-900 p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
           aria-label="Cerrar"
         >
-          <X className="h-5 w-5" strokeWidth={1.75} />
+          <X className="h-5 w-5" />
         </button>
       </div>
 
