@@ -1,6 +1,6 @@
 import { BarChart3, Home, Plus, User, Wallet } from 'lucide-react';
 
-export type ActiveTab = 'inicio' | 'resumen';
+export type ActiveTab = 'inicio' | 'resumen' | 'perfil';
 
 interface BottomNavProps {
   activeTab: ActiveTab;
@@ -8,7 +8,6 @@ interface BottomNavProps {
   onChangeTab: (tab: ActiveTab) => void;
   onOpenQuickEntry: () => void;
   onOpenBolsillo: () => void;
-  onOpenProfile: () => void;
 }
 
 export function BottomNav({
@@ -17,7 +16,6 @@ export function BottomNav({
   onChangeTab,
   onOpenQuickEntry,
   onOpenBolsillo,
-  onOpenProfile,
 }: BottomNavProps) {
   return (
     <nav className="safe-bottom fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-800/80 bg-zinc-950/95 backdrop-blur-lg">
@@ -67,9 +65,11 @@ export function BottomNav({
 
         <button
           type="button"
-          onClick={onOpenProfile}
-          className="relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-zinc-500 transition hover:text-zinc-300"
-          aria-label="Abrir perfil y seguridad"
+          onClick={() => onChangeTab('perfil')}
+          className={`relative flex flex-col items-center gap-1 rounded-xl py-1.5 transition ${
+            activeTab === 'perfil' ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
+          }`}
+          aria-label="Ir a perfil"
         >
           <div className="relative">
             <User className="h-5 w-5" />

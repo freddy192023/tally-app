@@ -4,7 +4,7 @@ import { BottomNav, type ActiveTab } from './components/BottomNav';
 import { DashboardScreen } from './components/DashboardScreen';
 import { Header } from './components/Header';
 import { PinLockScreen } from './components/PinLockScreen';
-import { ProfileModal } from './components/ProfileModal';
+import { ProfileScreen } from './components/ProfileScreen';
 import { QuickEntryModal, type QuickMode } from './components/QuickEntryModal';
 import { SummaryScreen } from './components/SummaryScreen';
 import {
@@ -39,7 +39,6 @@ export function App() {
   const [authUser, setAuthUser] = useState<AuthUserProfile | null>(null);
   const [requirePin, setRequirePin] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
 
   const [movimientos, setMovimientos] = useState<Movimiento[]>([]);
   const [jornadas, setJornadas] = useState<Jornada[]>([]);
@@ -114,7 +113,7 @@ export function App() {
 
   const handleSignOut = async () => {
     await signOutUser();
-    setProfileOpen(false);
+    setActiveTab('inicio');
     setAuthUser(null);
     setIsLocked(false);
     setMovimientos([]);
@@ -234,7 +233,7 @@ export function App() {
       <Header />
 
       <main className="mx-auto max-w-md">
-        {activeTab === 'inicio' ? (
+        {activeTab === 'inicio' && (
           <DashboardScreen
             resumen={resumen}
             bolsillo={bolsillo}
@@ -246,10 +245,20 @@ export function App() {
             onExitDemo={handleExitDemo}
             onGoToSummary={() => setActiveTab('resumen')}
           />
-        ) : (
+        )}
+        {activeTab === 'resumen' && (
           <SummaryScreen
             movimientos={movimientos}
             onDeleteMovimiento={handleDeleteMovimiento}
+          />
+        )}
+        {activeTab === 'perfil' && (
+          <ProfileScreen
+            user={authUser}
+            requirePin={requirePin}
+            totalMovimientos={movimientos.length}
+            onToggleRequirePin={handleToggleRequirePin}
+            onSignOut={() => void handleSignOut()}
           />
         )}
       </main>
@@ -260,7 +269,6 @@ export function App() {
         onChangeTab={setActiveTab}
         onOpenQuickEntry={() => setQuickModalMode('manual')}
         onOpenBolsillo={() => setQuickModalMode('bolsillo')}
-        onOpenProfile={() => setProfileOpen(true)}
       />
 
       {quickModalMode && (
@@ -271,16 +279,6 @@ export function App() {
           onSaveMovimiento={handleSaveMovimiento}
           onSaveJornada={handleSaveJornada}
           onCloseJornada={handleCloseJornada}
-        />
-      )}
-
-      {profileOpen && (
-        <ProfileModal
-          user={authUser}
-          requirePin={requirePin}
-          onToggleRequirePin={handleToggleRequirePin}
-          onSignOut={() => void handleSignOut()}
-          onClose={() => setProfileOpen(false)}
         />
       )}
     </div>
