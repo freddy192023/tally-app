@@ -11,6 +11,7 @@ const STORAGE_KEYS = {
   MOVIMIENTOS_PREFIX: 'tally_fa_movimientos_v2_',
   JORNADAS_PREFIX: 'tally_fa_jornadas_v2_',
   DEMO_MODE_PREFIX: 'tally_fa_demo_mode_',
+  DEMO_BACKUP_PREFIX: 'tally_fa_demo_backup_',
 };
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -109,23 +110,38 @@ export function setDemoModeFlag(userId: string, active: boolean): void {
   }
 }
 
-export function isDemoDataActive(
+export function saveDemoBackup(
   userId: string,
   movimientos: Movimiento[],
   jornadas: Jornada[]
-): boolean {
-  if (movimientos.length === 0 && jornadas.length === 0) return false;
-  if (localStorage.getItem(`${STORAGE_KEYS.DEMO_MODE_PREFIX}${userId}`) === 'true') {
-    return true;
+): void {
+  localStorage.setItem(
+    `${STORAGE_KEYS.DEMO_BACKUP_PREFIX}${userId}`,
+    JSON.stringify({ movimientos, jornadas })
+  );
+}
+
+export function popDemoBackup(userId: string): {
+  movimientos: Movimiento[];
+  jornadas: Jornada[];
+} | null {
+  const key = `${STORAGE_KEYS.DEMO_BACKUP_PREFIX}${userId}`;
+  const raw = localStorage.getItem(key);
+  localStorage.removeItem(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as { movimientos: Movimiento[]; jornadas: Jornada[] };
+  } catch {
+    return null;
   }
-  // Detectar si los datos actuales corresponden al set de ejemplo cargado previamente
-  const notas = new Set(movimientos.map((m) => m.nota));
-  const tieneDemoMov =
-    notas.has('Botella de agua') ||
-    notas.has('Supermercado Líder') ||
-    notas.has('Sueldo mensual');
-  const tieneDemoJornada = jornadas.some((j) => j.nombre === 'Presupuesto hoy');
-  return tieneDemoMov && (tieneDemoJornada || notas.has('Café y medialuna'));
+}
+
+export function isDemoDataActive(
+  userId: string,
+  _movimientos: Movimiento[],
+  _jornadas: Jornada[]
+): boolean {
+  return localStorage.getItem(`${STORAGE_KEYS.DEMO_MODE_PREFIX}${userId}`) === 'true';
 }
 
 export async function clearUserData(userId: string): Promise<void> {

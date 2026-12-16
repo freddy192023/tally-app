@@ -22,7 +22,6 @@ interface DashboardScreenProps {
   isDemoMode: boolean;
   onOpenBolsilloConfig: () => void;
   onDeleteMovimiento: (id: string) => void;
-  onLoadDemo: () => void;
   onExitDemo: () => void;
   onGoToSummary: () => void;
 }
@@ -34,7 +33,6 @@ export function DashboardScreen({
   isDemoMode,
   onOpenBolsilloConfig,
   onDeleteMovimiento,
-  onLoadDemo,
   onExitDemo,
   onGoToSummary,
 }: DashboardScreenProps) {
@@ -249,14 +247,6 @@ export function DashboardScreen({
             <p className="mt-1 text-xs text-zinc-400">
               Toca el botón <span className="font-bold text-emerald-400">+</span> abajo para anotar un gasto, ingreso o escanear una boleta en menos de 5 segundos.
             </p>
-            <button
-              type="button"
-              onClick={onLoadDemo}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-3.5 py-2 text-xs font-semibold text-zinc-200 transition active:scale-95 hover:bg-zinc-700"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-              Cargar datos de ejemplo
-            </button>
           </div>
         ) : (
           <div className="space-y-2">

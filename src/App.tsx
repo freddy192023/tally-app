@@ -27,6 +27,8 @@ import {
   isDemoDataActive,
   loadJornadasLocal,
   loadMovimientosLocal,
+  popDemoBackup,
+  saveDemoBackup,
   saveJornadasLocal,
   saveMovimientosLocal,
   setDemoModeFlag,
@@ -100,7 +102,16 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  const isDemoMode = authUser
+    ? isDemoDataActive(authUser.id, movimientos, jornadas)
+    : false;
+
   const hydrateUserData = useCallback(async (user: AuthUserProfile) => {
+    if (isDemoDataActive(user.id, [], [])) {
+      setMovimientos(loadMovimientosLocal(user.id));
+      setJornadas(loadJornadasLocal(user.id));
+      return;
+    }
     const localMovs = loadMovimientosLocal(user.id);
     const localJor = loadJornadasLocal(user.id);
     setMovimientos(localMovs);
@@ -185,7 +196,9 @@ export function App() {
     );
     setMovimientos(next);
     saveMovimientosLocal(authUser.id, next);
-    void syncMovimientoToSupabase(authUser.id, mov);
+    if (!isDemoMode) {
+      void syncMovimientoToSupabase(authUser.id, mov);
+    }
   };
 
   const handleDeleteMovimiento = (id: string) => {
@@ -193,7 +206,9 @@ export function App() {
     const next = movimientos.filter((m) => m.id !== id);
     setMovimientos(next);
     saveMovimientosLocal(authUser.id, next);
-    void deleteMovimientoFromSupabase(id);
+    if (!isDemoMode) {
+      void deleteMovimientoFromSupabase(id);
+    }
   };
 
   const handleSaveJornada = (nombre: string, presupuesto: number) => {
@@ -223,7 +238,9 @@ export function App() {
 
     setJornadas(nextList);
     saveJornadasLocal(authUser.id, nextList);
-    void syncJornadaToSupabase(authUser.id, updated);
+    if (!isDemoMode) {
+      void syncJornadaToSupabase(authUser.id, updated);
+    }
   };
 
   const handleCloseJornada = (id: string) => {
@@ -234,22 +251,38 @@ export function App() {
     const nextList = jornadas.map((j) => (j.id === id ? closed : j));
     setJornadas(nextList);
     saveJornadasLocal(authUser.id, nextList);
-    void syncJornadaToSupabase(authUser.id, closed);
+    if (!isDemoMode) {
+      void syncJornadaToSupabase(authUser.id, closed);
+    }
   };
 
   const handleLoadDemo = () => {
-    if (!authUser) return;
+    if (!authUser || isDemoMode) return;
+    saveDemoBackup(authUser.id, movimientos, jornadas);
     const demo = crearDatosDemo();
     setMovimientos(demo.movimientos);
     setJornadas(demo.jornadas);
     saveMovimientosLocal(authUser.id, demo.movimientos);
     saveJornadasLocal(authUser.id, demo.jornadas);
     setDemoModeFlag(authUser.id, true);
-    for (const j of demo.jornadas) void syncJornadaToSupabase(authUser.id, j);
-    for (const m of demo.movimientos) void syncMovimientoToSupabase(authUser.id, m);
+    navigateTab('inicio');
   };
 
   const handleExitDemo = () => {
+    if (!authUser) return;
+    setDemoModeFlag(authUser.id, false);
+    const backup = popDemoBackup(authUser.id);
+    if (backup) {
+      setMovimientos(backup.movimientos);
+      setJornadas(backup.jornadas);
+      saveMovimientosLocal(authUser.id, backup.movimientos);
+      saveJornadasLocal(authUser.id, backup.jornadas);
+    } else {
+      void hydrateUserData(authUser);
+    }
+  };
+
+  const handleResetAccount = () => {
     if (!authUser) return;
     setMovimientos([]);
     setJornadas([]);
@@ -292,10 +325,9 @@ export function App() {
             resumen={resumen}
             bolsillo={bolsillo}
             movimientos={movimientos}
-            isDemoMode={isDemoDataActive(authUser.id, movimientos, jornadas)}
+            isDemoMode={isDemoMode}
             onOpenBolsilloConfig={() => navigateTab('bolsillo')}
             onDeleteMovimiento={handleDeleteMovimiento}
-            onLoadDemo={handleLoadDemo}
             onExitDemo={handleExitDemo}
             onGoToSummary={() => navigateTab('resumen')}
           />
@@ -318,10 +350,13 @@ export function App() {
           <ProfileScreen
             user={authUser}
             requirePin={requirePin}
+            isDemoMode={isDemoMode}
             totalMovimientos={movimientos.length}
             onToggleRequirePin={handleToggleRequirePin}
+            onEnterDemo={handleLoadDemo}
+            onExitDemo={handleExitDemo}
             onResetAccount={() => {
-              handleExitDemo();
+              handleResetAccount();
               navigateTab('inicio');
             }}
             onSignOut={() => void handleSignOut()}

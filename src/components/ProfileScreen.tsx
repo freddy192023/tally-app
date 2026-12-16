@@ -1,12 +1,15 @@
-import { Camera, Lock, LogOut, RotateCcw, ShieldCheck, User } from 'lucide-react';
+import { Camera, Lock, LogOut, RotateCcw, ShieldCheck, Sparkles, User } from 'lucide-react';
 import { useState } from 'react';
 import type { AuthUserProfile } from '../lib/auth';
 
 interface ProfileScreenProps {
   user: AuthUserProfile;
   requirePin: boolean;
+  isDemoMode: boolean;
   totalMovimientos: number;
   onToggleRequirePin: (enabled: boolean) => void;
+  onEnterDemo: () => void;
+  onExitDemo: () => void;
   onResetAccount: () => void;
   onSignOut: () => void;
 }
@@ -14,8 +17,11 @@ interface ProfileScreenProps {
 export function ProfileScreen({
   user,
   requirePin,
+  isDemoMode,
   totalMovimientos,
   onToggleRequirePin,
+  onEnterDemo,
+  onExitDemo,
   onResetAccount,
   onSignOut,
 }: ProfileScreenProps) {
@@ -102,13 +108,33 @@ export function ProfileScreen({
         </label>
       </section>
 
-      {/* Reiniciar cuenta / Salir de modo ejemplo */}
+      {/* Modo ejemplo y reinicio */}
       <section className="space-y-2.5 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4">
         <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
           Datos de la cuenta
         </h3>
 
-        {!confirmReset ? (
+        <button
+          type="button"
+          onClick={isDemoMode ? onExitDemo : onEnterDemo}
+          className="flex w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3 text-left transition active:scale-[0.99] hover:border-zinc-700"
+        >
+          <div className="flex items-center gap-3">
+            <Sparkles className="h-4 w-4 text-emerald-400" />
+            <div>
+              <p className="text-sm font-semibold text-zinc-100">
+                {isDemoMode ? 'Salir del modo ejemplo' : 'Probar modo ejemplo'}
+              </p>
+              <p className="text-[11px] text-zinc-400">
+                {isDemoMode
+                  ? 'Restaura tus movimientos y bolsillo reales sin perder nada'
+                  : 'Explora Tally con datos ficticios sin afectar tu cuenta real'}
+              </p>
+            </div>
+          </div>
+        </button>
+
+        {!isDemoMode && (!confirmReset ? (
           <button
             type="button"
             onClick={() => setConfirmReset(true)}
@@ -151,7 +177,7 @@ export function ProfileScreen({
               </button>
             </div>
           </div>
-        )}
+        ))}
       </section>
 
       {/* Cerrar sesión */}
