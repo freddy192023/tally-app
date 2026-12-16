@@ -27,7 +27,7 @@ export function BottomNav({
             activeTab === 'inicio' ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
           }`}
         >
-          <Home className="h-5 w-5" />
+          <Home className="h-5 w-5" strokeWidth={1.75} />
           <span className="text-[10px] font-semibold">Inicio</span>
         </button>
 
@@ -36,7 +36,7 @@ export function BottomNav({
           onClick={onOpenBolsillo}
           className="flex flex-col items-center gap-1 rounded-xl py-1.5 text-zinc-500 transition hover:text-zinc-300"
         >
-          <Wallet className="h-5 w-5" />
+          <Wallet className="h-5 w-5" strokeWidth={1.75} />
           <span className="text-[10px] font-semibold">Bolsillo</span>
         </button>
 
@@ -59,7 +59,7 @@ export function BottomNav({
             activeTab === 'resumen' ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
           }`}
         >
-          <BarChart3 className="h-5 w-5" />
+          <BarChart3 className="h-5 w-5" strokeWidth={1.75} />
           <span className="text-[10px] font-semibold">Resumen</span>
         </button>
 
@@ -72,7 +72,7 @@ export function BottomNav({
           aria-label="Ir a perfil"
         >
           <div className="relative">
-            <User className="h-5 w-5" />
+            <User className="h-5 w-5" strokeWidth={1.75} />
             {requirePin && (
               <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-zinc-950" />
             )}
