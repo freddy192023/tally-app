@@ -10,6 +10,7 @@ import { toLocalDateInput } from './format';
 const STORAGE_KEYS = {
   MOVIMIENTOS_PREFIX: 'tally_fa_movimientos_v2_',
   JORNADAS_PREFIX: 'tally_fa_jornadas_v2_',
+  DEMO_MODE_PREFIX: 'tally_fa_demo_mode_',
 };
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -98,6 +99,43 @@ export async function syncMovimientoToSupabase(
 export async function deleteMovimientoFromSupabase(id: string): Promise<void> {
   if (!supabaseClient) return;
   await supabaseClient.from('movimientos').delete().eq('id', id);
+}
+
+export function setDemoModeFlag(userId: string, active: boolean): void {
+  if (active) {
+    localStorage.setItem(`${STORAGE_KEYS.DEMO_MODE_PREFIX}${userId}`, 'true');
+  } else {
+    localStorage.removeItem(`${STORAGE_KEYS.DEMO_MODE_PREFIX}${userId}`);
+  }
+}
+
+export function isDemoDataActive(
+  userId: string,
+  movimientos: Movimiento[],
+  jornadas: Jornada[]
+): boolean {
+  if (movimientos.length === 0 && jornadas.length === 0) return false;
+  if (localStorage.getItem(`${STORAGE_KEYS.DEMO_MODE_PREFIX}${userId}`) === 'true') {
+    return true;
+  }
+  // Detectar si los datos actuales corresponden al set de ejemplo cargado previamente
+  const notas = new Set(movimientos.map((m) => m.nota));
+  return (
+    notas.has('Botella de agua') &&
+    notas.has('Supermercado Líder') &&
+    notas.has('Sueldo mensual')
+  );
+}
+
+export async function clearUserData(userId: string): Promise<void> {
+  saveMovimientosLocal(userId, []);
+  saveJornadasLocal(userId, []);
+  setDemoModeFlag(userId, false);
+  if (!supabaseClient) return;
+  await Promise.all([
+    supabaseClient.from('movimientos').delete().eq('user_id', userId),
+    supabaseClient.from('jornadas').delete().eq('user_id', userId),
+  ]);
 }
 
 export async function syncJornadaToSupabase(

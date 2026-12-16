@@ -18,14 +18,17 @@ import { toLocalDateInput } from './lib/format';
 import {
   calcularEstadoBolsillo,
   calcularResumen,
+  clearUserData,
   crearDatosDemo,
   deleteMovimientoFromSupabase,
   fetchFromSupabase,
   generateId,
+  isDemoDataActive,
   loadJornadasLocal,
   loadMovimientosLocal,
   saveJornadasLocal,
   saveMovimientosLocal,
+  setDemoModeFlag,
   syncJornadaToSupabase,
   syncMovimientoToSupabase,
 } from './lib/storage';
@@ -188,8 +191,16 @@ export function App() {
     setJornadas(demo.jornadas);
     saveMovimientosLocal(authUser.id, demo.movimientos);
     saveJornadasLocal(authUser.id, demo.jornadas);
+    setDemoModeFlag(authUser.id, true);
     for (const j of demo.jornadas) void syncJornadaToSupabase(authUser.id, j);
     for (const m of demo.movimientos) void syncMovimientoToSupabase(authUser.id, m);
+  };
+
+  const handleExitDemo = () => {
+    if (!authUser) return;
+    setMovimientos([]);
+    setJornadas([]);
+    void clearUserData(authUser.id);
   };
 
   if (!authReady) {
@@ -232,9 +243,11 @@ export function App() {
             resumen={resumen}
             bolsillo={bolsillo}
             movimientos={movimientos}
+            isDemoMode={isDemoDataActive(authUser.id, movimientos, jornadas)}
             onOpenBolsilloConfig={() => setQuickModalMode('bolsillo')}
             onDeleteMovimiento={handleDeleteMovimiento}
             onLoadDemo={handleLoadDemo}
+            onExitDemo={handleExitDemo}
             onGoToSummary={() => setActiveTab('resumen')}
           />
         ) : (

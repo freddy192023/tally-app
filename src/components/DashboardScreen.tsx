@@ -19,9 +19,11 @@ interface DashboardScreenProps {
   resumen: ResumenFinanciero;
   bolsillo: EstadoBolsillo | null;
   movimientos: Movimiento[];
+  isDemoMode: boolean;
   onOpenBolsilloConfig: () => void;
   onDeleteMovimiento: (id: string) => void;
   onLoadDemo: () => void;
+  onExitDemo: () => void;
   onGoToSummary: () => void;
 }
 
@@ -29,9 +31,11 @@ export function DashboardScreen({
   resumen,
   bolsillo,
   movimientos,
+  isDemoMode,
   onOpenBolsilloConfig,
   onDeleteMovimiento,
   onLoadDemo,
+  onExitDemo,
   onGoToSummary,
 }: DashboardScreenProps) {
   const [selectedMov, setSelectedMov] = useState<Movimiento | null>(null);
@@ -46,6 +50,21 @@ export function DashboardScreen({
 
   return (
     <div className="space-y-4 px-4 pb-28 pt-4">
+      {isDemoMode && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-amber-200">
+            <Sparkles className="h-4 w-4 shrink-0 text-amber-400" />
+            <span>Estás viendo datos de ejemplo</span>
+          </div>
+          <button
+            type="button"
+            onClick={onExitDemo}
+            className="shrink-0 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-zinc-950 transition active:scale-95"
+          >
+            Salir del modo ejemplo
+          </button>
+        </div>
+      )}
       {/* Tarjeta Principal: Dinero Disponible */}
       <section className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 p-5 shadow-xl">
         <div className="flex items-center justify-between">
