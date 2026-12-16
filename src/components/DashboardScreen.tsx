@@ -10,7 +10,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getCategoryVisual } from '../lib/categories';
 import { formatCLP, formatFechaCorta } from '../lib/format';
 import type { EstadoBolsillo, Movimiento, ResumenFinanciero } from '../types/finance';
@@ -40,6 +40,24 @@ export function DashboardScreen({
 }: DashboardScreenProps) {
   const [selectedMov, setSelectedMov] = useState<Movimiento | null>(null);
   const ultimos = movimientos.slice(0, 12);
+
+  useEffect(() => {
+    if (!selectedMov) return;
+    window.history.pushState({ tallyLayer: 'movDetail' }, '');
+    const onPopState = () => {
+      setSelectedMov(null);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [selectedMov]);
+
+  const closeSelectedMov = () => {
+    if (window.history.state?.tallyLayer === 'movDetail') {
+      window.history.back();
+    } else {
+      setSelectedMov(null);
+    }
+  };
 
   const barColor =
     bolsillo && bolsillo.restante < 0
@@ -302,7 +320,7 @@ export function DashboardScreen({
       {selectedMov && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-4 backdrop-blur-sm sm:items-center"
-          onClick={() => setSelectedMov(null)}
+          onClick={closeSelectedMov}
         >
           <div
             className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl"
@@ -314,7 +332,7 @@ export function DashboardScreen({
               </span>
               <button
                 type="button"
-                onClick={() => setSelectedMov(null)}
+                onClick={closeSelectedMov}
                 className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
               >
                 <X className="h-5 w-5" />
@@ -347,7 +365,7 @@ export function DashboardScreen({
                 type="button"
                 onClick={() => {
                   onDeleteMovimiento(selectedMov.id);
-                  setSelectedMov(null);
+                  closeSelectedMov();
                 }}
                 className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 py-3 text-sm font-bold text-rose-400 transition active:scale-95"
               >
@@ -356,7 +374,7 @@ export function DashboardScreen({
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedMov(null)}
+                onClick={closeSelectedMov}
                 className="flex-1 rounded-2xl bg-zinc-800 py-3 text-sm font-bold text-white transition active:scale-95"
               >
                 Cerrar

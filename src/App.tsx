@@ -46,6 +46,45 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('inicio');
   const [quickModalMode, setQuickModalMode] = useState<QuickMode | null>(null);
 
+  const openQuickModal = useCallback((mode: QuickMode) => {
+    window.history.pushState({ tallyLayer: 'quickModal' }, '');
+    setQuickModalMode(mode);
+  }, []);
+
+  const closeQuickModal = useCallback(() => {
+    if (window.history.state?.tallyLayer === 'quickModal') {
+      window.history.back();
+    } else {
+      setQuickModalMode(null);
+    }
+  }, []);
+
+  const navigateTab = useCallback(
+    (tab: ActiveTab) => {
+      if (tab === activeTab) return;
+      if (tab !== 'inicio' && window.history.state?.tallyLayer !== 'tab') {
+        window.history.pushState({ tallyLayer: 'tab', tab }, '');
+      }
+      setActiveTab(tab);
+    },
+    [activeTab]
+  );
+
+  // Soporte para botón físico/gesto "Atrás" del celular
+  useEffect(() => {
+    const onPopState = () => {
+      if (quickModalMode !== null) {
+        setQuickModalMode(null);
+        return;
+      }
+      if (activeTab !== 'inicio') {
+        setActiveTab('inicio');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [quickModalMode, activeTab]);
+
   const hydrateUserData = useCallback(async (user: AuthUserProfile) => {
     const localMovs = loadMovimientosLocal(user.id);
     const localJor = loadJornadasLocal(user.id);
@@ -239,11 +278,11 @@ export function App() {
             bolsillo={bolsillo}
             movimientos={movimientos}
             isDemoMode={isDemoDataActive(authUser.id, movimientos, jornadas)}
-            onOpenBolsilloConfig={() => setQuickModalMode('bolsillo')}
+            onOpenBolsilloConfig={() => openQuickModal('bolsillo')}
             onDeleteMovimiento={handleDeleteMovimiento}
             onLoadDemo={handleLoadDemo}
             onExitDemo={handleExitDemo}
-            onGoToSummary={() => setActiveTab('resumen')}
+            onGoToSummary={() => navigateTab('resumen')}
           />
         )}
         {activeTab === 'resumen' && (
@@ -260,7 +299,7 @@ export function App() {
             onToggleRequirePin={handleToggleRequirePin}
             onResetAccount={() => {
               handleExitDemo();
-              setActiveTab('inicio');
+              navigateTab('inicio');
             }}
             onSignOut={() => void handleSignOut()}
           />
@@ -270,16 +309,16 @@ export function App() {
       <BottomNav
         activeTab={activeTab}
         requirePin={requirePin}
-        onChangeTab={setActiveTab}
-        onOpenQuickEntry={() => setQuickModalMode('manual')}
-        onOpenBolsillo={() => setQuickModalMode('bolsillo')}
+        onChangeTab={navigateTab}
+        onOpenQuickEntry={() => openQuickModal('manual')}
+        onOpenBolsillo={() => openQuickModal('bolsillo')}
       />
 
       {quickModalMode && (
         <QuickEntryModal
           initialMode={quickModalMode}
           activeJornada={bolsillo?.jornada ?? null}
-          onClose={() => setQuickModalMode(null)}
+          onClose={closeQuickModal}
           onSaveMovimiento={handleSaveMovimiento}
           onSaveJornada={handleSaveJornada}
           onCloseJornada={handleCloseJornada}
