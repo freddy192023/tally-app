@@ -1,9 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AuthScreen } from './components/AuthScreen';
 import { BottomNav, type ActiveTab } from './components/BottomNav';
 import { DashboardScreen } from './components/DashboardScreen';
 import { Header } from './components/Header';
+import { PinLockScreen } from './components/PinLockScreen';
+import { ProfileModal } from './components/ProfileModal';
 import { QuickEntryModal, type QuickMode } from './components/QuickEntryModal';
 import { SummaryScreen } from './components/SummaryScreen';
+import {
+  getInitialAuthUser,
+  getRequirePinOnOpen,
+  setRequirePinOnOpen,
+  signOutUser,
+  type AuthUserProfile,
+} from './lib/auth';
 import { toLocalDateInput } from './lib/format';
 import {
   calcularEstadoBolsillo,
@@ -12,7 +22,6 @@ import {
   deleteMovimientoFromSupabase,
   fetchFromSupabase,
   generateId,
-  getOrCreateSessionId,
   loadJornadasLocal,
   loadMovimientosLocal,
   saveJornadasLocal,
@@ -23,32 +32,62 @@ import {
 import type { Jornada, Movimiento } from './types/finance';
 
 export function App() {
-  // Asegurar session_id anónimo desde el inicio
-  getOrCreateSessionId();
+  const [authReady, setAuthReady] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUserProfile | null>(null);
+  const [requirePin, setRequirePin] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
-  const [movimientos, setMovimientos] = useState<Movimiento[]>(() =>
-    loadMovimientosLocal()
-  );
-  const [jornadas, setJornadas] = useState<Jornada[]>(() => loadJornadasLocal());
+  const [movimientos, setMovimientos] = useState<Movimiento[]>([]);
+  const [jornadas, setJornadas] = useState<Jornada[]>([]);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('inicio');
   const [quickModalMode, setQuickModalMode] = useState<QuickMode | null>(null);
 
+  const hydrateUserData = useCallback(async (user: AuthUserProfile) => {
+    const localMovs = loadMovimientosLocal(user.id);
+    const localJor = loadJornadasLocal(user.id);
+    setMovimientos(localMovs);
+    setJornadas(localJor);
+
+    const remote = await fetchFromSupabase(user.id);
+    if (remote) {
+      setMovimientos(remote.movimientos);
+      setJornadas(remote.jornadas);
+      saveMovimientosLocal(user.id, remote.movimientos);
+      saveJornadasLocal(user.id, remote.jornadas);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
-    void fetchFromSupabase().then((remote) => {
-      if (!active || !remote) return;
-      if (remote.movimientos.length > 0 || remote.jornadas.length > 0) {
-        setMovimientos(remote.movimientos);
-        setJornadas(remote.jornadas);
-        saveMovimientosLocal(remote.movimientos);
-        saveJornadasLocal(remote.jornadas);
+    void getInitialAuthUser().then((user) => {
+      if (!active) return;
+      if (user) {
+        const pinRequired = getRequirePinOnOpen(user.id);
+        setAuthUser(user);
+        setRequirePin(pinRequired);
+        setIsLocked(pinRequired);
+        void hydrateUserData(user);
       }
+      setAuthReady(true);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [hydrateUserData]);
+
+  // Bloquear al volver a abrir la app si "Pedir PIN cada vez que abro la app" está activo
+  useEffect(() => {
+    if (!authUser || !requirePin) return;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        setIsLocked(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [authUser, requirePin]);
 
   const resumen = useMemo(() => calcularResumen(movimientos), [movimientos]);
   const bolsillo = useMemo(
@@ -56,7 +95,31 @@ export function App() {
     [jornadas, movimientos]
   );
 
+  const handleAuthenticated = (user: AuthUserProfile) => {
+    const pinRequired = getRequirePinOnOpen(user.id);
+    setAuthUser(user);
+    setRequirePin(pinRequired);
+    setIsLocked(false);
+    void hydrateUserData(user);
+  };
+
+  const handleToggleRequirePin = (enabled: boolean) => {
+    if (!authUser) return;
+    setRequirePin(enabled);
+    setRequirePinOnOpen(authUser.id, enabled);
+  };
+
+  const handleSignOut = async () => {
+    await signOutUser();
+    setProfileOpen(false);
+    setAuthUser(null);
+    setIsLocked(false);
+    setMovimientos([]);
+    setJornadas([]);
+  };
+
   const handleSaveMovimiento = (nuevo: Omit<Movimiento, 'id'>) => {
+    if (!authUser) return;
     const mov: Movimiento = {
       ...nuevo,
       id: generateId(),
@@ -65,18 +128,20 @@ export function App() {
       (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
     );
     setMovimientos(next);
-    saveMovimientosLocal(next);
-    void syncMovimientoToSupabase(mov);
+    saveMovimientosLocal(authUser.id, next);
+    void syncMovimientoToSupabase(authUser.id, mov);
   };
 
   const handleDeleteMovimiento = (id: string) => {
+    if (!authUser) return;
     const next = movimientos.filter((m) => m.id !== id);
     setMovimientos(next);
-    saveMovimientosLocal(next);
+    saveMovimientosLocal(authUser.id, next);
     void deleteMovimientoFromSupabase(id);
   };
 
   const handleSaveJornada = (nombre: string, presupuesto: number) => {
+    if (!authUser) return;
     const activa = jornadas.find((j) => j.estado === 'activa');
     let updated: Jornada;
     let nextList: Jornada[];
@@ -101,33 +166,65 @@ export function App() {
     }
 
     setJornadas(nextList);
-    saveJornadasLocal(nextList);
-    void syncJornadaToSupabase(updated);
+    saveJornadasLocal(authUser.id, nextList);
+    void syncJornadaToSupabase(authUser.id, updated);
   };
 
   const handleCloseJornada = (id: string) => {
+    if (!authUser) return;
     const target = jornadas.find((j) => j.id === id);
     if (!target) return;
     const closed: Jornada = { ...target, estado: 'cerrada' };
     const nextList = jornadas.map((j) => (j.id === id ? closed : j));
     setJornadas(nextList);
-    saveJornadasLocal(nextList);
-    void syncJornadaToSupabase(closed);
+    saveJornadasLocal(authUser.id, nextList);
+    void syncJornadaToSupabase(authUser.id, closed);
   };
 
   const handleLoadDemo = () => {
+    if (!authUser) return;
     const demo = crearDatosDemo();
     setMovimientos(demo.movimientos);
     setJornadas(demo.jornadas);
-    saveMovimientosLocal(demo.movimientos);
-    saveJornadasLocal(demo.jornadas);
-    for (const j of demo.jornadas) void syncJornadaToSupabase(j);
-    for (const m of demo.movimientos) void syncMovimientoToSupabase(m);
+    saveMovimientosLocal(authUser.id, demo.movimientos);
+    saveJornadasLocal(authUser.id, demo.jornadas);
+    for (const j of demo.jornadas) void syncJornadaToSupabase(authUser.id, j);
+    for (const m of demo.movimientos) void syncMovimientoToSupabase(authUser.id, m);
   };
+
+  if (!authReady) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-zinc-950">
+        <div className="flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl border border-emerald-500/30 bg-zinc-900">
+          <span className="text-xl font-black tracking-tighter text-white">
+            F<span className="text-emerald-400">&amp;</span>A
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+  }
+
+  if (isLocked) {
+    return (
+      <PinLockScreen
+        user={authUser}
+        onUnlock={() => setIsLocked(false)}
+        onSignOut={() => void handleSignOut()}
+      />
+    );
+  }
 
   return (
     <div className="min-h-dvh bg-zinc-950 text-zinc-50">
-      <Header />
+      <Header
+        username={authUser.username}
+        requirePin={requirePin}
+        onOpenProfile={() => setProfileOpen(true)}
+      />
 
       <main className="mx-auto max-w-md">
         {activeTab === 'inicio' ? (
@@ -162,6 +259,16 @@ export function App() {
           onSaveMovimiento={handleSaveMovimiento}
           onSaveJornada={handleSaveJornada}
           onCloseJornada={handleCloseJornada}
+        />
+      )}
+
+      {profileOpen && (
+        <ProfileModal
+          user={authUser}
+          requirePin={requirePin}
+          onToggleRequirePin={handleToggleRequirePin}
+          onSignOut={() => void handleSignOut()}
+          onClose={() => setProfileOpen(false)}
         />
       )}
     </div>

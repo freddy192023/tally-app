@@ -8,9 +8,8 @@ import type {
 import { toLocalDateInput } from './format';
 
 const STORAGE_KEYS = {
-  SESSION_ID: 'tally_fa_session_id',
-  MOVIMIENTOS: 'tally_fa_movimientos_v1',
-  JORNADAS: 'tally_fa_jornadas_v1',
+  MOVIMIENTOS_PREFIX: 'tally_fa_movimientos_v2_',
+  JORNADAS_PREFIX: 'tally_fa_jornadas_v2_',
 };
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -21,30 +20,27 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
   supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 }
 
+export function getSupabaseClient(): SupabaseClient | null {
+  return supabaseClient;
+}
+
 export function isSupabaseConfigured(): boolean {
   return supabaseClient !== null;
 }
 
-export function getOrCreateSessionId(): string {
-  let id = localStorage.getItem(STORAGE_KEYS.SESSION_ID);
-  if (!id) {
-    id = crypto.randomUUID ? crypto.randomUUID() : `sess_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-    localStorage.setItem(STORAGE_KEYS.SESSION_ID, id);
-  }
-  return id;
-}
-
 export function generateId(): string {
-  return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 // ============================================================================
-// Persistencia Local (siempre disponible, 0 fricción) + Sync opcional Supabase
+// Persistencia Local aislada por userId + Sync privado en Supabase
 // ============================================================================
 
-export function loadMovimientosLocal(): Movimiento[] {
+export function loadMovimientosLocal(userId: string): Movimiento[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.MOVIMIENTOS);
+    const raw = localStorage.getItem(`${STORAGE_KEYS.MOVIMIENTOS_PREFIX}${userId}`);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Movimiento[];
     return parsed.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
@@ -53,31 +49,41 @@ export function loadMovimientosLocal(): Movimiento[] {
   }
 }
 
-export function saveMovimientosLocal(movimientos: Movimiento[]): void {
-  localStorage.setItem(STORAGE_KEYS.MOVIMIENTOS, JSON.stringify(movimientos));
+export function saveMovimientosLocal(userId: string, movimientos: Movimiento[]): void {
+  localStorage.setItem(
+    `${STORAGE_KEYS.MOVIMIENTOS_PREFIX}${userId}`,
+    JSON.stringify(movimientos)
+  );
 }
 
-export function loadJornadasLocal(): Jornada[] {
+export function loadJornadasLocal(userId: string): Jornada[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.JORNADAS);
+    const raw = localStorage.getItem(`${STORAGE_KEYS.JORNADAS_PREFIX}${userId}`);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Jornada[];
-    return parsed.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    return parsed.sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
   } catch {
     return [];
   }
 }
 
-export function saveJornadasLocal(jornadas: Jornada[]): void {
-  localStorage.setItem(STORAGE_KEYS.JORNADAS, JSON.stringify(jornadas));
+export function saveJornadasLocal(userId: string, jornadas: Jornada[]): void {
+  localStorage.setItem(
+    `${STORAGE_KEYS.JORNADAS_PREFIX}${userId}`,
+    JSON.stringify(jornadas)
+  );
 }
 
-export async function syncMovimientoToSupabase(mov: Movimiento): Promise<void> {
+export async function syncMovimientoToSupabase(
+  userId: string,
+  mov: Movimiento
+): Promise<void> {
   if (!supabaseClient) return;
-  const session_id = getOrCreateSessionId();
   await supabaseClient.from('movimientos').upsert({
     id: mov.id,
-    session_id,
+    user_id: userId,
     tipo: mov.tipo,
     monto: Math.round(mov.monto),
     moneda: mov.moneda,
@@ -94,12 +100,14 @@ export async function deleteMovimientoFromSupabase(id: string): Promise<void> {
   await supabaseClient.from('movimientos').delete().eq('id', id);
 }
 
-export async function syncJornadaToSupabase(jornada: Jornada): Promise<void> {
+export async function syncJornadaToSupabase(
+  userId: string,
+  jornada: Jornada
+): Promise<void> {
   if (!supabaseClient) return;
-  const session_id = getOrCreateSessionId();
   await supabaseClient.from('jornadas').upsert({
     id: jornada.id,
-    session_id,
+    user_id: userId,
     nombre: jornada.nombre,
     presupuesto_inicial: Math.round(jornada.presupuesto_inicial),
     estado: jornada.estado,
@@ -108,23 +116,22 @@ export async function syncJornadaToSupabase(jornada: Jornada): Promise<void> {
   });
 }
 
-export async function fetchFromSupabase(): Promise<{
+export async function fetchFromSupabase(userId: string): Promise<{
   movimientos: Movimiento[];
   jornadas: Jornada[];
 } | null> {
   if (!supabaseClient) return null;
-  const session_id = getOrCreateSessionId();
 
   const [movRes, jorRes] = await Promise.all([
     supabaseClient
       .from('movimientos')
       .select('id, tipo, monto, moneda, categoria, nota, fecha, jornada_id, boleta_url')
-      .eq('session_id', session_id)
+      .eq('user_id', userId)
       .order('fecha', { ascending: false }),
     supabaseClient
       .from('jornadas')
       .select('id, nombre, presupuesto_inicial, estado, fecha, created_at')
-      .eq('session_id', session_id)
+      .eq('user_id', userId)
       .order('created_at', { ascending: false }),
   ]);
 
@@ -142,10 +149,6 @@ export async function fetchFromSupabase(): Promise<{
 // Lógica de Negocio
 // ============================================================================
 
-/**
- * 1. Dinero Disponible General: Total Ingresos - Total Gastos - Total Ahorros
- * 2. Total Ahorrado (Alcancía): Suma acumulada de movimientos con tipo = 'ahorro'
- */
 export function calcularResumen(movimientos: Movimiento[]): ResumenFinanciero {
   let totalIngresos = 0;
   let totalGastos = 0;
@@ -165,9 +168,6 @@ export function calcularResumen(movimientos: Movimiento[]): ResumenFinanciero {
   };
 }
 
-/**
- * 3. Bolsillo del Día: Jornada activa y cálculo en tiempo real de lo gastado
- */
 export function calcularEstadoBolsillo(
   jornadas: Jornada[],
   movimientos: Movimiento[]
@@ -193,9 +193,6 @@ export function calcularEstadoBolsillo(
   };
 }
 
-/**
- * Genera datos de demostración realistas en CLP para probar la app al instante
- */
 export function crearDatosDemo(): { movimientos: Movimiento[]; jornadas: Jornada[] } {
   const now = Date.now();
   const h = (horasAtras: number) => new Date(now - horasAtras * 3600 * 1000).toISOString();

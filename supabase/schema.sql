@@ -1,12 +1,11 @@
 -- ============================================================================
 -- Tally (F&A) - Flujo & Ahorro
--- Esquema de Base de Datos para Supabase (PostgreSQL)
--- Acceso inicial sin fricción mediante session_id anónimo
+-- Esquema completo de Base de Datos para Supabase (PostgreSQL)
+-- Privacidad por usuario mediante Supabase Auth (auth.uid() = user_id)
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
--- Tipos enumerados
 DO $$ BEGIN
   CREATE TYPE tipo_movimiento AS ENUM ('ingreso', 'gasto', 'ahorro');
 EXCEPTION
@@ -19,10 +18,10 @@ EXCEPTION
   WHEN duplicate_object THEN null;
 END $$;
 
--- Tabla 2: jornadas (Bolsillo del día) - creada antes para FK
 CREATE TABLE IF NOT EXISTS public.jornadas (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  session_id TEXT NOT NULL,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  session_id TEXT,
   nombre TEXT NOT NULL DEFAULT 'Presupuesto hoy',
   presupuesto_inicial INTEGER NOT NULL CHECK (presupuesto_inicial > 0),
   estado estado_jornada NOT NULL DEFAULT 'activa',
@@ -30,10 +29,10 @@ CREATE TABLE IF NOT EXISTS public.jornadas (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Tabla 1: movimientos
 CREATE TABLE IF NOT EXISTS public.movimientos (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  session_id TEXT NOT NULL,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  session_id TEXT,
   tipo tipo_movimiento NOT NULL,
   monto INTEGER NOT NULL CHECK (monto > 0),
   moneda TEXT NOT NULL DEFAULT 'CLP',
@@ -45,30 +44,31 @@ CREATE TABLE IF NOT EXISTS public.movimientos (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Índices para consultas rápidas
-CREATE INDEX IF NOT EXISTS idx_movimientos_session_fecha
-  ON public.movimientos (session_id, fecha DESC);
+CREATE INDEX IF NOT EXISTS idx_movimientos_user_fecha
+  ON public.movimientos (user_id, fecha DESC);
 
 CREATE INDEX IF NOT EXISTS idx_movimientos_jornada
   ON public.movimientos (jornada_id)
   WHERE jornada_id IS NOT NULL;
 
-CREATE INDEX IF NOT EXISTS idx_jornadas_session_estado
-  ON public.jornadas (session_id, estado);
+CREATE INDEX IF NOT EXISTS idx_jornadas_user_estado
+  ON public.jornadas (user_id, estado);
 
--- Row Level Security (RLS) listo para acceso anónimo por session_id o Supabase Auth
 ALTER TABLE public.jornadas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.movimientos ENABLE ROW LEVEL SECURITY;
 
--- Políticas permisivas para el MVP sin login (filtradas por la app vía session_id)
-CREATE POLICY "Acceso anónimo jornadas"
+DROP POLICY IF EXISTS "Usuarios ven sus propias jornadas" ON public.jornadas;
+CREATE POLICY "Usuarios ven sus propias jornadas"
   ON public.jornadas
   FOR ALL
-  USING (true)
-  WITH CHECK (true);
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
 
-CREATE POLICY "Acceso anónimo movimientos"
+DROP POLICY IF EXISTS "Usuarios ven sus propios movimientos" ON public.movimientos;
+CREATE POLICY "Usuarios ven sus propios movimientos"
   ON public.movimientos
   FOR ALL
-  USING (true)
-  WITH CHECK (true);
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
