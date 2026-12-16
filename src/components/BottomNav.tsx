@@ -1,13 +1,12 @@
 import { BarChart3, Home, Plus, User, Wallet } from 'lucide-react';
 
-export type ActiveTab = 'inicio' | 'resumen' | 'perfil';
+export type ActiveTab = 'inicio' | 'bolsillo' | 'resumen' | 'perfil';
 
 interface BottomNavProps {
   activeTab: ActiveTab;
   requirePin: boolean;
   onChangeTab: (tab: ActiveTab) => void;
   onOpenQuickEntry: () => void;
-  onOpenBolsillo: () => void;
 }
 
 export function BottomNav({
@@ -15,7 +14,6 @@ export function BottomNav({
   requirePin,
   onChangeTab,
   onOpenQuickEntry,
-  onOpenBolsillo,
 }: BottomNavProps) {
   return (
     <nav className="safe-bottom fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-800/80 bg-zinc-950/95 backdrop-blur-lg">
@@ -33,8 +31,10 @@ export function BottomNav({
 
         <button
           type="button"
-          onClick={onOpenBolsillo}
-          className="flex flex-col items-center gap-1 rounded-xl py-1.5 text-zinc-500 transition hover:text-zinc-300"
+          onClick={() => onChangeTab('bolsillo')}
+          className={`flex flex-col items-center gap-1 rounded-xl py-1.5 transition ${
+            activeTab === 'bolsillo' ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
+          }`}
         >
           <Wallet className="h-5 w-5" strokeWidth={1.75} />
           <span className="text-[10px] font-semibold">Bolsillo</span>

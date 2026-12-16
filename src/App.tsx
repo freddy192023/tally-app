@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
+import { BolsilloScreen } from './components/BolsilloScreen';
 import { BottomNav, type ActiveTab } from './components/BottomNav';
 import { DashboardScreen } from './components/DashboardScreen';
 import { Header } from './components/Header';
@@ -292,11 +293,19 @@ export function App() {
             bolsillo={bolsillo}
             movimientos={movimientos}
             isDemoMode={isDemoDataActive(authUser.id, movimientos, jornadas)}
-            onOpenBolsilloConfig={() => openQuickModal('bolsillo')}
+            onOpenBolsilloConfig={() => navigateTab('bolsillo')}
             onDeleteMovimiento={handleDeleteMovimiento}
             onLoadDemo={handleLoadDemo}
             onExitDemo={handleExitDemo}
             onGoToSummary={() => navigateTab('resumen')}
+          />
+        )}
+        {activeTab === 'bolsillo' && (
+          <BolsilloScreen
+            bolsillo={bolsillo}
+            movimientos={movimientos}
+            onSaveJornada={handleSaveJornada}
+            onCloseJornada={handleCloseJornada}
           />
         )}
         {activeTab === 'resumen' && (
@@ -325,7 +334,6 @@ export function App() {
         requirePin={requirePin}
         onChangeTab={navigateTab}
         onOpenQuickEntry={() => openQuickModal('manual')}
-        onOpenBolsillo={() => openQuickModal('bolsillo')}
       />
 
       {quickModalMode && (
