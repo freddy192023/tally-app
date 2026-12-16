@@ -43,7 +43,7 @@ export function DashboardScreen({
 
   useEffect(() => {
     if (!selectedMov) return;
-    window.history.pushState({ tallyLayer: 'movDetail' }, '');
+    window.history.pushState({ tallyLayer: 'movDetail' }, '', '#detalle');
     const onPopState = () => {
       setSelectedMov(null);
     };

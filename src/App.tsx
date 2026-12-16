@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomNav, type ActiveTab } from './components/BottomNav';
 import { DashboardScreen } from './components/DashboardScreen';
@@ -46,8 +46,15 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('inicio');
   const [quickModalMode, setQuickModalMode] = useState<QuickMode | null>(null);
 
+  const activeTabRef = useRef<ActiveTab>(activeTab);
+  const quickModalRef = useRef<QuickMode | null>(quickModalMode);
+  activeTabRef.current = activeTab;
+  quickModalRef.current = quickModalMode;
+
   const openQuickModal = useCallback((mode: QuickMode) => {
-    window.history.pushState({ tallyLayer: 'quickModal' }, '');
+    if (quickModalRef.current === null) {
+      window.history.pushState({ tallyLayer: 'quickModal' }, '', '#registro');
+    }
     setQuickModalMode(mode);
   }, []);
 
@@ -59,31 +66,38 @@ export function App() {
     }
   }, []);
 
-  const navigateTab = useCallback(
-    (tab: ActiveTab) => {
-      if (tab === activeTab) return;
-      if (tab !== 'inicio' && window.history.state?.tallyLayer !== 'tab') {
-        window.history.pushState({ tallyLayer: 'tab', tab }, '');
+  const navigateTab = useCallback((tab: ActiveTab) => {
+    if (tab === activeTabRef.current) return;
+    if (tab === 'inicio') {
+      if (window.history.state?.tallyLayer === 'tab') {
+        window.history.back();
+        return;
       }
-      setActiveTab(tab);
-    },
-    [activeTab]
-  );
+      setActiveTab('inicio');
+      return;
+    }
+    if (window.history.state?.tallyLayer !== 'tab') {
+      window.history.pushState({ tallyLayer: 'tab', tab }, '', `#${tab}`);
+    } else {
+      window.history.replaceState({ tallyLayer: 'tab', tab }, '', `#${tab}`);
+    }
+    setActiveTab(tab);
+  }, []);
 
-  // Soporte para botón físico/gesto "Atrás" del celular
+  // Soporte infalible para botón físico/gesto "Atrás" del celular
   useEffect(() => {
     const onPopState = () => {
-      if (quickModalMode !== null) {
+      if (quickModalRef.current !== null) {
         setQuickModalMode(null);
         return;
       }
-      if (activeTab !== 'inicio') {
+      if (activeTabRef.current !== 'inicio') {
         setActiveTab('inicio');
       }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [quickModalMode, activeTab]);
+  }, []);
 
   const hydrateUserData = useCallback(async (user: AuthUserProfile) => {
     const localMovs = loadMovimientosLocal(user.id);
